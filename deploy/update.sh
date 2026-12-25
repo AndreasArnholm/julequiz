@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every minute from julequiz-update.timer: fetches a new version, waits while a game is being
+# Runs every hour from julequiz-update.timer: fetches a new version, waits while a game is being
 # played, and goes back to the previous version if the new one does not start.
 set -euo pipefail
 cd "$(dirname "$0")"

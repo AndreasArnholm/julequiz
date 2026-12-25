@@ -27,11 +27,11 @@ ExecStart=$to/update.sh
 UNIT
 cat > /etc/systemd/system/julequiz-update.timer <<UNIT
 [Unit]
-Description=Look for a new version of Arnholms Julequiz every minute
+Description=Look for a new version of Arnholms Julequiz every hour
 
 [Timer]
 OnBootSec=1min
-OnUnitInactiveSec=1min
+OnCalendar=hourly
 
 [Install]
 WantedBy=timers.target
@@ -39,5 +39,6 @@ UNIT
 systemctl daemon-reload
 "$to/update.sh"
 (cd "$to" && docker compose up --detach --wait) # applies changed settings
-systemctl enable --now julequiz-update.timer
+systemctl enable julequiz-update.timer
+systemctl restart julequiz-update.timer # applies a changed schedule
 echo "Done. The code for the TV screen is in $to/.env"

@@ -1,6 +1,7 @@
 # Hosting at julequiz.arnholm.org
 
-Push to `main` → GitHub runs the tests → a new image is published → the server fetches it within a minute or so.
+Push to `main` → GitHub runs the tests → a new image is published → the server fetches it on the next full hour.
+In a hurry? Run `sudo systemctl start julequiz-update` on the server.
 The server only makes outgoing connections, so GitHub has no access to the home network. A new version waits
 while a game is being played, and the previous version comes back if the new one does not start.
 

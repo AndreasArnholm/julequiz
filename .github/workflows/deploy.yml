@@ -42,7 +42,7 @@ jobs:
           curl -fsS -d '{"name":"Test"}' localhost:3000/api/join >/dev/null
           docker exec quiz test -s /data/spill.json
 
-  # The server at home fetches the new version within a minute or so (deploy/update.sh).
+  # The server at home looks for a new version every hour (deploy/update.sh).
   publish:
     needs: test
     if: github.event_name == 'push'
