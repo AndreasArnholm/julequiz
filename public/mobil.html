@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12213f">
+<title>Arnholms Julequiz</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/felles.css">
+<style>
+  :lang(th) { font-family: "Leelawadee UI", "Noto Sans Thai", Thonburi, system-ui, sans-serif; line-height: 1.45; }
+  body { display: flex; flex-direction: column; min-height: 100dvh; height: auto; }
+  .knit { height: 46px; flex: none; }
+  main { flex: 1; display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 520px; margin: 0 auto; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 2rem; line-height: 1.1; }
+  .brand { display: flex; align-items: center; gap: 12px; } .brand img { width: 112px; flex: none; } .brand h1 { font-size: 1.55rem; }
+  h2 { font-size: 1.35rem; line-height: 1.25; text-wrap: balance; }
+  p { line-height: 1.45; color: var(--wool-dim); }
+  label, legend { display: block; margin-bottom: 8px; font-size: 1.05rem; padding: 0; }
+  fieldset { border: 0; padding: 0; }
+  input:read-only { background: var(--navy-soft); color: var(--wool); }
+  input { width: 100%; font: inherit; font-size: 1.3rem; padding: 14px; border: 0; border-radius: 10px; background: var(--wool); color: var(--navy); }
+  .avatars { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+  .avatars button { font-size: 1.9rem; height: 58px; border-radius: 10px; background: var(--navy-soft); }
+  .avatars small { display: block; font-size: .8rem; line-height: 1; } .avatars button:has(small) { height: 74px; }
+  .avatars button[aria-pressed=true] { color: var(--navy-deep); background: var(--gold); }
+  .avatars button:disabled { opacity: .2; }
+  .main-btn { width: 100%; min-height: 60px; border-radius: 12px; font-size: 1.3rem; font-weight: 700; background: var(--gold); color: var(--navy-deep); }
+  .main-btn:disabled { background: var(--navy-soft); color: var(--wool-dim); }
+  .me { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; }
+  .me .face { font-size: 1.6rem; }
+  .me .right { margin-left: auto; color: var(--wool-dim); }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .grid button { height: 58px; border-radius: 10px; background: var(--wool); color: var(--navy); font-size: 1.45rem; font-weight: 700; }
+  .grid button.sel { background: var(--gold); box-shadow: 0 0 0 3px var(--navy), 0 0 0 6px var(--gold); }
+  .grid button.used { background: transparent; color: #7d8bab; box-shadow: inset 0 0 0 2px var(--navy-soft); text-decoration: line-through; }
+  .grid button.now { background: var(--green); color: #fff; }
+  .grid button:disabled { cursor: default; }
+  .grid.locked button:not(.used):not(.now) { opacity: .35; }
+  .foot { position: sticky; bottom: 0; margin-top: auto; padding: 10px 0 calc(6px + env(safe-area-inset-bottom)); background: var(--navy); text-align: center; }
+  .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+  .big { font-size: 5rem; line-height: 1; font-weight: 700; }
+  .result { width: 100%; border-radius: 16px; padding: 26px 16px; background: var(--navy-soft); }
+  .result.ok { background: var(--green); } .result.no { background: var(--red); }
+  .result p { color: inherit; font-size: 1.15rem; margin-top: 8px; }
+  .error { color: #ffb3ba; min-height: 1.4em; }
+  #offline { position: fixed; inset: 0 0 auto; background: var(--red); text-align: center; padding: 10px; z-index: 5; }
+</style>
+</head>
+<body>
+<div class="knit" aria-hidden="true"></div>
+<div id="offline" role="status" hidden>Mistet kontakten. Kobler til igjen …</div>
+<main id="app"></main>
+<script src="/felles.js"></script>
+<script>
+// Vichittra gets the phone page in Thai, Elin in Nynorsk and Ludmila in Russian. The keys are the Bokmål texts.
+const THAI = {
+  'Mistet kontakten. Kobler til igjen …': 'ขาดการเชื่อมต่อ กำลังเชื่อมต่อใหม่ …',
+  'Spørsmål {0} av {1}': 'คำถามที่ {0} จาก {1}',
+  'Hva heter du?': 'คุณชื่ออะไร',
+  'Du spiller som': 'คุณเล่นเป็น',
+  'Hvem skal sitte i sleden din?': 'ใครจะนั่งบนเลื่อนของคุณ',
+  'Bli med': 'เข้าร่วม',
+  'Du er med, {0}!': '{0} เข้าร่วมแล้ว!',
+  'Hvert svar er et tall, og hvert tall kan bare brukes én gang. Quizen starter snart.': 'ทุกคำตอบเป็นตัวเลข และแต่ละตัวเลขใช้ได้เพียงครั้งเดียว เกมจะเริ่มเร็ว ๆ นี้',
+  'Alle spørsmål er stilt': 'ถามครบทุกคำถามแล้ว',
+  'Følg med på TV-en. Nå skal svarene avsløres!': 'ดูที่ทีวี ถึงเวลาเฉลยคำตอบแล้ว!',
+  'Les spørsmålet på TV-en': 'อ่านคำถามบนทีวี',
+  'Du svarte ikke på forrige, så du fikk {0} tilfeldig.': 'คุณไม่ได้ตอบข้อที่แล้ว ระบบจึงสุ่มเลข {0} ให้คุณ',
+  'Du svarte {0}': 'คุณตอบ {0}',
+  'Vent på neste spørsmål.': 'รอคำถามถัดไป',
+  'Hør på spørsmålet …': 'ฟังคำถามก่อน …',
+  'Velg et tall': 'เลือกตัวเลข',
+  'Lås svaret: {0}': 'ยืนยันคำตอบ: {0}',
+  'Dette tallet fikk du tilfeldig': 'ระบบสุ่มเลขนี้ให้คุณ',
+  'Dette svarte du': 'นี่คือคำตอบของคุณ',
+  'Du svarte ikke': 'คุณไม่ได้ตอบ',
+  'Riktig! Sleden din rykker frem.': 'ถูกต้อง! เลื่อนของคุณเคลื่อนไปข้างหน้า',
+  'Feil. Riktig svar er {0}.': 'ผิด คำตอบที่ถูกคือ {0}',
+  '{0} poeng, {1}. plass': '{0} คะแนน อันดับที่ {1}',
+  'Du vant!': 'คุณชนะ!',
+  '{0}. plass': 'อันดับที่ {0}',
+  'Du fikk {0} av {1} poeng. God jul!': 'คุณได้ {0} จาก {1} คะแนน สุขสันต์วันคริสต์มาส!',
+  // Messages from the server
+  'Figuren er allerede valgt. Velg en annen.': 'ตัวละครนี้ถูกเลือกแล้ว กรุณาเลือกตัวอื่น',
+  'Skriv inn navnet ditt.': 'กรุณาใส่ชื่อของคุณ',
+  'Navnet er allerede i bruk. Velg et annet.': 'ชื่อนี้ถูกใช้แล้ว กรุณาเลือกชื่ออื่น',
+  'Quizen er ferdig spilt. Vent på neste runde!': 'เกมจบแล้ว รอรอบถัดไป!',
+  'Du er ikke med i spillet. Last siden på nytt.': 'คุณไม่ได้อยู่ในเกม กรุณาโหลดหน้านี้ใหม่',
+  'Dette spørsmålet er avsluttet.': 'คำถามนี้จบแล้ว',
+  'Vent til spørsmålet er lest opp.': 'รอจนกว่าจะอ่านคำถามจบ',
+  'Du har allerede svart.': 'คุณตอบไปแล้ว',
+  'Du har allerede brukt dette tallet.': 'คุณใช้ตัวเลขนี้ไปแล้ว',
+  'Mistet kontakten med quizen. Sjekk wifi og prøv igjen.': 'ขาดการเชื่อมต่อกับเกม ตรวจสอบ wifi แล้วลองใหม่',
+};
+const NYNORSK = {
+  'Mistet kontakten. Kobler til igjen …': 'Mista kontakten. Koplar til igjen …',
+  'Spørsmål {0} av {1}': 'Spørsmål {0} av {1}',
+  'Hva heter du?': 'Kva heiter du?',
+  'Du spiller som': 'Du spelar som',
+  'Hvem skal sitte i sleden din?': 'Kven skal sitje i sleden din?',
+  'Bli med': 'Bli med',
+  'Du er med, {0}!': 'Du er med, {0}!',
+  'Hvert svar er et tall, og hvert tall kan bare brukes én gang. Quizen starter snart.': 'Kvart svar er eit tal, og kvart tal kan berre brukast éin gong. Quizen startar snart.',
+  'Alle spørsmål er stilt': 'Alle spørsmåla er stilte',
+  'Følg med på TV-en. Nå skal svarene avsløres!': 'Følg med på TV-en. No skal svara avslørast!',
+  'Les spørsmålet på TV-en': 'Les spørsmålet på TV-en',
+  'Du svarte ikke på forrige, så du fikk {0} tilfeldig.': 'Du svarte ikkje på førre, så du fekk {0} tilfeldig.',
+  'Du svarte {0}': 'Du svarte {0}',
+  'Vent på neste spørsmål.': 'Vent på neste spørsmål.',
+  'Hør på spørsmålet …': 'Høyr på spørsmålet …',
+  'Velg et tall': 'Vel eit tal',
+  'Lås svaret: {0}': 'Lås svaret: {0}',
+  'Dette tallet fikk du tilfeldig': 'Dette talet fekk du tilfeldig',
+  'Dette svarte du': 'Dette svarte du',
+  'Du svarte ikke': 'Du svarte ikkje',
+  'Riktig! Sleden din rykker frem.': 'Rett! Sleden din rykkjer fram.',
+  'Feil. Riktig svar er {0}.': 'Feil. Rett svar er {0}.',
+  '{0} poeng, {1}. plass': '{0} poeng, {1}. plass',
+  'Du vant!': 'Du vann!',
+  '{0}. plass': '{0}. plass',
+  'Du fikk {0} av {1} poeng. God jul!': 'Du fekk {0} av {1} poeng. God jol!',
+  // Messages from the server
+  'Figuren er allerede valgt. Velg en annen.': 'Figuren er allereie vald. Vel ein annan.',
+  'Skriv inn navnet ditt.': 'Skriv inn namnet ditt.',
+  'Navnet er allerede i bruk. Velg et annet.': 'Namnet er allereie i bruk. Vel eit anna.',
+  'Quizen er ferdig spilt. Vent på neste runde!': 'Quizen er ferdig spela. Vent på neste runde!',
+  'Du er ikke med i spillet. Last siden på nytt.': 'Du er ikkje med i spelet. Last sida på nytt.',
+  'Dette spørsmålet er avsluttet.': 'Dette spørsmålet er avslutta.',
+  'Vent til spørsmålet er lest opp.': 'Vent til spørsmålet er lese opp.',
+  'Du har allerede svart.': 'Du har allereie svart.',
+  'Du har allerede brukt dette tallet.': 'Du har allereie brukt dette talet.',
+  'Mistet kontakten med quizen. Sjekk wifi og prøv igjen.': 'Mista kontakten med quizen. Sjekk wifi og prøv igjen.',
+};
+const RUSSIAN = {
+  'Mistet kontakten. Kobler til igjen …': 'Связь потеряна. Подключаемся снова …',
+  'Spørsmål {0} av {1}': 'Вопрос {0} из {1}',
+  'Hva heter du?': 'Как тебя зовут?',
+  'Du spiller som': 'Ты играешь за персонажа',
+  'Hvem skal sitte i sleden din?': 'Кто поедет в твоих санях?',
+  'Bli med': 'Играть',
+  'Du er med, {0}!': 'Ты в игре, {0}!',
+  'Hvert svar er et tall, og hvert tall kan bare brukes én gang. Quizen starter snart.': 'Каждый ответ — число, и каждое число можно использовать только один раз. Викторина скоро начнётся.',
+  'Alle spørsmål er stilt': 'Все вопросы заданы',
+  'Følg med på TV-en. Nå skal svarene avsløres!': 'Смотри на телевизор. Сейчас узнаем ответы!',
+  'Les spørsmålet på TV-en': 'Прочитай вопрос на телевизоре',
+  'Du svarte ikke på forrige, så du fikk {0} tilfeldig.': 'Ты не ответила на прошлый вопрос, поэтому тебе досталось случайное число {0}.',
+  'Du svarte {0}': 'Твой ответ: {0}',
+  'Vent på neste spørsmål.': 'Жди следующий вопрос.',
+  'Hør på spørsmålet …': 'Послушай вопрос …',
+  'Velg et tall': 'Выбери число',
+  'Lås svaret: {0}': 'Подтвердить ответ: {0}',
+  'Dette tallet fikk du tilfeldig': 'Это число выпало тебе случайно',
+  'Dette svarte du': 'Это твой ответ',
+  'Du svarte ikke': 'Ты не ответила',
+  'Riktig! Sleden din rykker frem.': 'Верно! Твои сани едут вперёд.',
+  'Feil. Riktig svar er {0}.': 'Неверно. Правильный ответ: {0}.',
+  '{0} poeng, {1}. plass': 'Очки: {0}, место: {1}',
+  'Du vant!': 'Ты победила!',
+  '{0}. plass': '{0}-е место',
+  'Du fikk {0} av {1} poeng. God jul!': 'Твои очки: {0} из {1}. С Рождеством!',
+  // Messages from the server
+  'Figuren er allerede valgt. Velg en annen.': 'Этот персонаж уже занят. Выбери другого.',
+  'Skriv inn navnet ditt.': 'Введи своё имя.',
+  'Navnet er allerede i bruk. Velg et annet.': 'Это имя уже занято. Выбери другое.',
+  'Quizen er ferdig spilt. Vent på neste runde!': 'Викторина закончилась. Жди следующую игру!',
+  'Du er ikke med i spillet. Last siden på nytt.': 'Ты не в игре. Обнови страницу.',
+  'Dette spørsmålet er avsluttet.': 'Этот вопрос уже закрыт.',
+  'Vent til spørsmålet er lest opp.': 'Подожди, пока вопрос дочитают.',
+  'Du har allerede svart.': 'Ты уже ответила.',
+  'Du har allerede brukt dette tallet.': 'Ты уже использовала это число.',
+  'Mistet kontakten med quizen. Sjekk wifi og prøv igjen.': 'Нет связи с викториной. Проверь wifi и попробуй ещё раз.',
+};
+const LANGUAGES = { mor: ['th', THAI], datter: ['nn', NYNORSK], ludmila: ['ru', RUSSIAN] };
+function language() {
+  const p = state && mine();
+  return LANGUAGES[p ? p.avatar : avatar] || ['no', {}];
+}
+const t = (text, ...values) => (language()[1][text] || text).replace(/\{(\d)\}/g, (_, i) => values[i]);
+function setLanguage() {
+  document.documentElement.lang = language()[0];
+  $('#offline').textContent = t('Mistet kontakten. Kobler til igjen …');
+}
+
+let typedName = '';
+let token = localStorage.getItem('julequiz-token');
+let state, selected = null, avatar = null, screen = '', busy = false;
+
+const reconnect = connect(() => token, s => { state = s; render(); }, on => { $('#offline').hidden = on; });
+// Only touch the page when something changed, so another player's answer never swallows a tap.
+let painted = '';
+function paint(html) {
+  if (html === painted) return false;
+  painted = html;
+  $('#app').innerHTML = html;
+  return true;
+}
+const mine = () => state.players.find(p => p.id === state.me?.id);
+const header = p => `<div class="me"><span class="face">${face(p.avatar)}</span><strong>${esc(p.name)}</strong>
+  <span class="right">${state.phase === 'question' || state.phase === 'review' ? t('Spørsmål {0} av {1}', state.index + 1, state.total) : ''}</span></div>`;
+
+function render() {
+  const p = mine();
+  if (!p) return renderJoin();
+  setLanguage();
+  const key = state.step;
+  if (key !== screen) { selected = null; window.scrollTo(0, 0); }
+  screen = key;
+  ({ lobby: renderLobby, question: renderQuestion, pause: renderPause, review: renderReview, final: renderFinal })[state.phase](p);
+}
+
+function renderJoin() {
+  if (screen !== 'join') {
+    screen = 'join';
+    painted = '';
+    $('#app').innerHTML = `<div class="brand"><img src="/logo.svg" alt=""><h1>Arnholms Julequiz</h1></div>
+      <form id="join" style="display:contents">
+        <div><label for="name">Hva heter du?</label>
+        <input id="name" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done"></div>
+        <fieldset><legend>Hvem skal sitte i sleden din?</legend><div class="avatars"></div></fieldset>
+        <div class="foot"><p class="error" role="alert"></p><button class="main-btn">Bli med</button></div>
+      </form>`;
+    $('.avatars').innerHTML = [...state.avatars].sort((a, b) => !!FAMILY[b] - !!FAMILY[a]).map(a => `<button type="button" data-a="${a}">${face(a)}${FAMILY[a] ? `<small>${FAMILY[a]}</small>` : ''}</button>`).join('');
+    $('.avatars').onclick = e => { const b = e.target.closest('button'); if (b) { avatar = b.dataset.a; paintAvatars(); } };
+    $('#join').onsubmit = async e => {
+      e.preventDefault();
+      if (busy) return;
+      busy = true;
+      try {
+        ({ token } = await post('/api/join', { name: $('#name').value, avatar }));
+        localStorage.setItem('julequiz-token', token);
+        reconnect();
+      } catch (err) { $('.error').textContent = t(err.message); }
+      busy = false;
+    };
+  }
+  paintAvatars();
+}
+function paintAvatars() {
+  const taken = state.players.map(p => p.avatar);
+  if (!avatar || taken.includes(avatar)) avatar = state.avatars.find(a => !taken.includes(a)) || state.avatars[0];
+  // A family figure decides the name. Choosing something else brings back what was typed.
+  const input = $('#name'), fixed = FAMILY[avatar];
+  if (!input.readOnly) typedName = input.value;
+  if (fixed || input.readOnly) input.value = fixed || typedName;
+  input.readOnly = !!fixed;
+  setLanguage();
+  $('label[for=name]').textContent = t(fixed ? 'Du spiller som' : 'Hva heter du?');
+  $('legend').textContent = t('Hvem skal sitte i sleden din?');
+  $('.main-btn').textContent = t('Bli med');
+  document.querySelectorAll('.avatars button').forEach(b => {
+    b.disabled = taken.includes(b.dataset.a);
+    b.setAttribute('aria-pressed', b.dataset.a === avatar);
+  });
+}
+
+const message = (p, big, title, text) => {
+  paint(`${header(p)}<div class="center"><div class="big">${big}</div><h1>${title}</h1><p>${text}</p></div>`);
+};
+const renderLobby = p => message(p, face(p.avatar), t('Du er med, {0}!', esc(p.name)), t('Hvert svar er et tall, og hvert tall kan bare brukes én gang. Quizen starter snart.'));
+const renderPause = p => message(p, '🎁', t('Alle spørsmål er stilt'), t('Følg med på TV-en. Nå skal svarene avsløres!'));
+
+function renderQuestion(p) {
+  const answers = state.me.answers, now = answers[state.index];
+  const locked = now !== undefined, waiting = !locked && state.open === false;
+  if (waiting) selected = null;
+  const used = Object.values(answers);
+  const changed = paint(`${header(p)}<div><h2>${t('Les spørsmålet på TV-en')}</h2>${state.me.random?.[state.index - 1] ? `<p>${t('Du svarte ikke på forrige, så du fikk {0} tilfeldig.', answers[state.index - 1])}</p>` : ''}</div>
+    <div class="grid ${locked || waiting ? 'locked' : ''}">${state.numbers.map(n => {
+      const cls = n === now ? 'now' : used.includes(n) ? 'used' : n === selected ? 'sel' : '';
+      return `<button data-n="${n}" class="${cls}" ${locked || waiting || used.includes(n) ? 'disabled' : ''}>${n}</button>`;
+    }).join('')}</div>
+    <div class="foot"><p class="error" role="alert"></p>${locked
+      ? `<h2>${t('Du svarte {0}', now)}</h2><p>${t('Vent på neste spørsmål.')}</p>`
+      : `<button class="main-btn" ${selected === null ? 'disabled' : ''}>${waiting ? t('Hør på spørsmålet …') : selected === null ? t('Velg et tall') : t('Lås svaret: {0}', selected)}</button>`}</div>`);
+  if (locked || !changed) return;
+  $('.grid').onclick = e => {
+    const b = e.target.closest('button:not(:disabled)');
+    if (b) { selected = Number(b.dataset.n); renderQuestion(p); }
+  };
+  $('.main-btn').onclick = async () => {
+    if (busy) return;
+    busy = true;
+    try { await post('/api/answer', { token, index: state.index, value: selected }); }
+    catch (err) { const el = $('.error'); if (el) el.textContent = t(err.message); }
+    busy = false;
+  };
+}
+
+function renderReview(p) {
+  const guess = p.guess, has = guess !== null, ok = state.revealed && guess === state.answer;
+  paint(`${header(p)}<div class="center">
+    <div class="result ${state.revealed ? (ok ? 'ok' : 'no') : ''}">
+      <div class="big">${has ? guess : '–'}</div>
+      <p>${!state.revealed ? t(p.random ? 'Dette tallet fikk du tilfeldig' : has ? 'Dette svarte du' : 'Du svarte ikke') : ok ? t('Riktig! Sleden din rykker frem.') : t('Feil. Riktig svar er {0}.', state.answer)}</p>
+    </div>
+    <h2>${t('{0} poeng, {1}. plass', p.score, p.place)}</h2></div>`);
+}
+function renderFinal(p) {
+  message(p, p.place <= 3 ? ['🥇', '🥈', '🥉'][p.place - 1] : face(p.avatar),
+    p.place === 1 ? t('Du vant!') : t('{0}. plass', p.place), t('Du fikk {0} av {1} poeng. God jul!', p.score, state.total));
+}
+</script>
+</body>
+</html>

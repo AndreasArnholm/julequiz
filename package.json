@@ -1,0 +1,13 @@
+{
+  "name": "julequiz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tallquiz til jul: TV-skjerm og mobiler på samme nettverk",
+  "scripts": {
+    "start": "node server.js --open",
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}
