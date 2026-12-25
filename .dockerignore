@@ -1,0 +1,6 @@
+node_modules
+spill.json
+.git
+.github
+*.bat
+test.js

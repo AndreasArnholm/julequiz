@@ -468,8 +468,8 @@ function lobby(fresh) {
     $('#app').innerHTML = `<div class="lobby"><div><img class="logo" src="/logo.svg" alt=""><h1>Arnholms Julequiz</h1>
       <p class="lead">Svarene er tall, og hvert tall kan bare brukes én gang.</p>
       <div class="chips"></div></div>
-      <div class="qr"><strong>Skann for å bli med</strong><img src="/qr.svg?${Date.now()}" alt="QR-kode"><span>Bruk samme wifi som PC-en<br><b id="url"></b></span></div></div>`;
-    fetch('/api/url').then(r => r.json()).then(d => { const el = $('#url'); if (el) el.textContent = d.url; });
+      <div class="qr"><strong>Skann for å bli med</strong><img src="/qr.svg?${Date.now()}" alt="QR-kode"><span><span id="net">Bruk samme wifi som PC-en</span><br><b id="url"></b></span></div></div>`;
+    fetch('/api/url').then(r => r.json()).then(d => { const el = $('#url'); if (el) el.textContent = d.url.replace('https://', ''); if (d.hosted && $('#net')) $('#net').textContent = 'Wifi eller mobilnett, begge går fint'; });
     $('.chips').onclick = e => {
       const p = state.players.find(p => p.id === e.target.closest('.chip')?.dataset.id);
       if (p) ask(`Vil du fjerne ${p.name} fra spillet?`, 'Fjern', () => act('kick', { id: p.id }));

@@ -22,6 +22,32 @@ const look = async (token = '') => {
 };
 const host = async action => post('/api/host', { action, step: (await look()).step });
 
+// On the internet nobody but the logged-in TV screen may control the game or see the questions.
+async function hosted() {
+  srv.kill(); await sleep(300);
+  Object.assign(env, { PUBLIC_URL: 'https://quiz.example', HOST_CODE: 'riktig-kode-123' });
+  await start();
+  const get = (p, cookie = '') => fetch(base + p, { headers: { cookie }, redirect: 'manual' });
+  const send = (p, d, cookie = '') => fetch(base + p, { method: 'POST', headers: { cookie }, body: JSON.stringify(d) });
+  const seen = async cookie => { const r = await get('/events?token=tv', cookie), { value } = await r.body.getReader().read(); return JSON.parse(Buffer.from(value).toString().split('\n')[0].slice(6)); };
+  assert.equal((await (await get('/api/url')).json()).url, 'https://quiz.example');
+  assert.equal((await (await get('/healthz')).json()).busy, false);
+  assert.equal((await get('/tv')).headers.get('location'), '/vert');
+  assert.equal((await send('/api/login', { code: 'feil' })).status, 403);
+  assert.equal((await send('/api/login', {})).status, 403);
+  const login = await send('/api/login', { code: 'riktig-kode-123' }), set = login.headers.get('set-cookie');
+  assert.match(set, /HttpOnly; SameSite=Strict; Secure/);
+  const cookie = set.split(';')[0];
+  assert.equal((await get('/tv', cookie)).status, 200);
+  await send('/api/join', { name: 'Anne' });
+  const next = { action: 'next', step: 'lobby:0:false' };
+  assert.equal((await send('/api/host', next)).status, 403, 'visitors cannot control the game');
+  assert.equal((await send('/api/host', next, 'vert=feil')).status, 403);
+  assert.equal((await send('/api/host', next, cookie)).status, 200);
+  assert.equal((await seen('')).question, null, 'visitors cannot read the questions');
+  assert.equal((await seen(cookie)).question, Q[0].text);
+}
+
 (async () => {
   await start();
   assert.equal((await host('next')).status, 400, 'cannot start without players');
@@ -88,5 +114,6 @@ const host = async action => post('/api/host', { action, step: (await look()).st
   assert.equal(s.phase, 'final'); assert.deepEqual(s.players.map(p => p.place), [1, 2]);
   assert(!JSON.stringify(s).includes(a), 'tokens are never shared');
   await host('reset'); assert.equal((await look()).players.length, 0);
+  await hosted();
   console.log('Alt OK');
 })().catch(e => { console.error(e); process.exitCode = 1; }).finally(() => { srv.kill(); fs.rmSync(SAVE_FILE, { force: true }); });

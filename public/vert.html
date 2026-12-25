@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arnholms Julequiz</title>
+<link rel="stylesheet" href="/felles.css">
+<style>
+  body { margin: 0; }
+  .knit { height: 46px; background-size: auto 46px; }
+  form { max-width: 22rem; margin: 12vh auto 0; padding: 0 1.2rem; display: grid; gap: 1rem; }
+  img { width: 11rem; border-radius: 12px; }
+  h1 { margin: 0; }
+  input, button { font: inherit; font-size: 1.1rem; padding: .8rem 1rem; border: 0; border-radius: 10px; }
+  input { background: var(--navy-soft); color: var(--wool); }
+  button { background: var(--gold); color: var(--navy-deep); font-weight: 700; cursor: pointer; }
+  p { margin: 0; min-height: 1.4em; color: var(--gold); }
+</style>
+</head>
+<body>
+<div class="knit" aria-hidden="true"></div>
+<form>
+  <img src="/logo.svg" alt="">
+  <h1>TV-skjerm</h1>
+  <label for="code">Kode for å styre quizen</label>
+  <input id="code" type="password" autocomplete="current-password" required autofocus>
+  <button>Åpne TV-skjermen</button>
+  <p role="alert"></p>
+</form>
+<script src="/felles.js"></script>
+<script>
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  $('p').textContent = '';
+  $('button').disabled = true;
+  try { await post('/api/login', { code: $('#code').value }); location.href = '/tv'; }
+  catch (err) { $('p').textContent = err.message; }
+  $('button').disabled = false;
+};
+</script>
+</body>
+</html>

@@ -11,6 +11,14 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 const SAVE_FILE = process.env.SAVE_FILE || path.join(__dirname, 'spill.json');
 const PUBLIC = path.join(__dirname, 'public');
+// Hosted on the internet (see deploy/README.md): PUBLIC_URL is the address players use, and the TV
+// screen needs HOST_CODE. Without PUBLIC_URL the quiz runs at home, and only this PC can control it.
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+const HOST_CODE = process.env.HOST_CODE || '';
+if (PUBLIC_URL && HOST_CODE.length < 10) {
+  console.error('HOST_CODE må ha minst 10 tegn når PUBLIC_URL er satt. Ellers kan hvem som helst styre quizen.');
+  process.exit(1);
+}
 
 const QUESTIONS = JSON.parse(fs.readFileSync(path.join(__dirname, 'questions.json'), 'utf8'));
 const NUMBERS = QUESTIONS.map(q => q.answer).sort((a, b) => a - b);
@@ -31,7 +39,9 @@ const COLORS = ['#e0394a', '#2f9e6e', '#f0b429', '#4f8fe6', '#e8793a', '#a06bd6'
 const newGame = () => ({ phase: 'lobby', index: 0, revealed: false, open: false, players: [] });
 let game = newGame();
 try {
-  game = JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8'));
+  const saved = JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8'));
+  if (!(saved.index < QUESTIONS.length)) throw new Error('questions were removed');
+  game = saved;
   console.log('Fortsetter spillet som var i gang.');
 } catch { /* no saved game */ }
 
@@ -204,16 +214,24 @@ function lanAddress() {
     s.connect(53, '8.8.8.8', () => { const { address } = s.address(); s.close(); resolve(address); });
   });
 }
-const joinUrl = async () => `http://${await lanAddress()}:${PORT}`;
+const joinUrl = async () => PUBLIC_URL || `http://${await lanAddress()}:${PORT}`;
 
 const isThisPc = req => {
   const a = req.socket.remoteAddress.replace('::ffff:', '');
   return a === '::1' || a.startsWith('127.') || ownAddresses().includes(a);
 };
 
+// Behind a web server every visitor seems to come from the same machine, so a hosted quiz uses a cookie instead.
+const PASS = crypto.createHmac('sha256', HOST_CODE).update('julequiz-vert').digest('hex');
+const same = (a, b) => crypto.timingSafeEqual(...[a, b].map(x => crypto.createHash('sha256').update(String(x)).digest()));
+const isHost = req => PUBLIC_URL
+  ? (req.headers.cookie || '').split(/; */).some(c => c.startsWith('vert=') && same(c.slice(5), PASS))
+  : isThisPc(req);
+
 const FILES = {
   '/': ['mobil.html', 'text/html'],
   '/tv': ['tv.html', 'text/html'],
+  '/vert': ['vert.html', 'text/html'],
   '/logo.svg': ['logo.svg', 'image/svg+xml'],
   ...Object.fromEntries(Object.keys(FAMILY).map(f => [`/figur/${f}.svg`, [`figur/${f}.svg`, 'image/svg+xml']])),
   '/felles.css': ['felles.css', 'text/css'],
@@ -240,12 +258,29 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'POST' && ACTIONS[url.pathname]) {
       const body = await readBody(req);
-      if (url.pathname === '/api/host' && !isThisPc(req)) return json(403, { error: 'Bare PC-en kan styre quizen.' });
+      if (url.pathname === '/api/host' && !isHost(req)) return json(403, { error: 'Bare TV-skjermen kan styre quizen.' });
       return json(200, ACTIONS[url.pathname](body));
     }
+    if (req.method === 'POST' && url.pathname === '/api/login' && PUBLIC_URL) {
+      const { code } = await readBody(req);
+      if (!same(code, HOST_CODE)) {
+        await new Promise(r => setTimeout(r, 1000)); // slows down guessing
+        return json(403, { error: 'Feil kode. Prøv igjen.' });
+      }
+      const secure = PUBLIC_URL.startsWith('https:') ? '; Secure' : '';
+      res.setHeader('Set-Cookie', `vert=${PASS}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict${secure}`);
+      return json(200, {});
+    }
+    // For the deploy script: a new version waits while a game is being played.
+    if (url.pathname === '/healthz') {
+      return json(200, { ok: true, version: process.env.VERSION || 'dev', busy: game.players.length > 0 && game.phase !== 'final' && clients.size > 0 });
+    }
+    if (url.pathname === '/tv' && PUBLIC_URL && !isHost(req)) { res.writeHead(302, { Location: '/vert' }); return res.end(); }
     if (url.pathname === '/events') {
-      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-      const client = { res, token: url.searchParams.get('token') };
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+      const token = url.searchParams.get('token');
+      // Only the TV screen gets to see the questions.
+      const client = { res, token: token === 'tv' && PUBLIC_URL && !isHost(req) ? null : token };
       clients.add(client);
       res.on('close', () => { clients.delete(client); broadcast(); });
       return broadcast();
@@ -254,7 +289,7 @@ const server = http.createServer(async (req, res) => {
       const svg = await QRCode.toString(await joinUrl(), { type: 'svg', margin: 1, color: { dark: '#12213f', light: '#fffaf0' } });
       return reply(200, 'image/svg+xml', svg);
     }
-    if (url.pathname === '/api/url') return json(200, { url: await joinUrl() });
+    if (url.pathname === '/api/url') return json(200, { url: await joinUrl(), hosted: !!PUBLIC_URL });
     const file = FILES[url.pathname] || (/^\/bilder\/[a-z0-9-]+\.svg$/.test(url.pathname) && fs.existsSync(path.join(PUBLIC, url.pathname))
       && [url.pathname, 'image/svg+xml']);
     if (file) return reply(200, file[1], fs.readFileSync(path.join(PUBLIC, file[0])));
@@ -274,7 +309,9 @@ server.on('error', e => {
     : e);
   process.exit(1);
 });
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => process.exit(0));
 server.listen(PORT, HOST, async () => {
+  if (PUBLIC_URL) return console.log(`Quizen kjører på ${PUBLIC_URL} (TV-skjerm: ${PUBLIC_URL}/tv)`);
   const tv = `http://localhost:${PORT}/tv`;
   console.log(`\n  TV-skjerm (denne PC-en):  ${tv}\n  Mobiler:                  ${await joinUrl()}\n`);
   // Edge has the best Norwegian voices for reading the questions aloud.
