@@ -60,6 +60,7 @@ const THAI = {
   'Hva heter du?': 'คุณชื่ออะไร',
   'Du spiller som': 'คุณเล่นเป็น',
   'Hvem skal sitte i sleden din?': 'ใครจะนั่งบนเลื่อนของคุณ',
+  'Hvem skal ri på raketten din?': 'ใครจะขี่จรวดของคุณ',
   'Bli med': 'เข้าร่วม',
   'Du er med, {0}!': '{0} เข้าร่วมแล้ว!',
   'Hvert svar er et tall, og hvert tall kan bare brukes én gang. Quizen starter snart.': 'ทุกคำตอบเป็นตัวเลข และแต่ละตัวเลขใช้ได้เพียงครั้งเดียว เกมจะเริ่มเร็ว ๆ นี้',
@@ -76,6 +77,7 @@ const THAI = {
   'Dette svarte du': 'นี่คือคำตอบของคุณ',
   'Du svarte ikke': 'คุณไม่ได้ตอบ',
   'Riktig! Sleden din rykker frem.': 'ถูกต้อง! เลื่อนของคุณเคลื่อนไปข้างหน้า',
+  'Riktig! Raketten din skyter fart.': 'ถูกต้อง! จรวดของคุณพุ่งไปข้างหน้า',
   'Feil. Riktig svar er {0}.': 'ผิด คำตอบที่ถูกคือ {0}',
   '{0} poeng, {1}. plass': '{0} คะแนน อันดับที่ {1}',
   'Du vant!': 'คุณชนะ!',
@@ -100,6 +102,7 @@ const NYNORSK = {
   'Hva heter du?': 'Kva heiter du?',
   'Du spiller som': 'Du spelar som',
   'Hvem skal sitte i sleden din?': 'Kven skal sitje i sleden din?',
+  'Hvem skal ri på raketten din?': 'Kven skal ri på raketten din?',
   'Bli med': 'Bli med',
   'Du er med, {0}!': 'Du er med, {0}!',
   'Hvert svar er et tall, og hvert tall kan bare brukes én gang. Quizen starter snart.': 'Kvart svar er eit tal, og kvart tal kan berre brukast éin gong. Quizen startar snart.',
@@ -116,6 +119,7 @@ const NYNORSK = {
   'Dette svarte du': 'Dette svarte du',
   'Du svarte ikke': 'Du svarte ikkje',
   'Riktig! Sleden din rykker frem.': 'Rett! Sleden din rykkjer fram.',
+  'Riktig! Raketten din skyter fart.': 'Rett! Raketten din skyt fart.',
   'Feil. Riktig svar er {0}.': 'Feil. Rett svar er {0}.',
   '{0} poeng, {1}. plass': '{0} poeng, {1}. plass',
   'Du vant!': 'Du vann!',
@@ -140,6 +144,7 @@ const RUSSIAN = {
   'Hva heter du?': 'Как тебя зовут?',
   'Du spiller som': 'Ты играешь за персонажа',
   'Hvem skal sitte i sleden din?': 'Кто поедет в твоих санях?',
+  'Hvem skal ri på raketten din?': 'Кто полетит на твоей ракете?',
   'Bli med': 'Играть',
   'Du er med, {0}!': 'Ты в игре, {0}!',
   'Hvert svar er et tall, og hvert tall kan bare brukes én gang. Quizen starter snart.': 'Каждый ответ — число, и каждое число можно использовать только один раз. Викторина скоро начнётся.',
@@ -156,6 +161,7 @@ const RUSSIAN = {
   'Dette svarte du': 'Это твой ответ',
   'Du svarte ikke': 'Ты не ответила',
   'Riktig! Sleden din rykker frem.': 'Верно! Твои сани едут вперёд.',
+  'Riktig! Raketten din skyter fart.': 'Верно! Твоя ракета летит вперёд.',
   'Feil. Riktig svar er {0}.': 'Неверно. Правильный ответ: {0}.',
   '{0} poeng, {1}. plass': 'Очки: {0}, место: {1}',
   'Du vant!': 'Ты победила!',
@@ -198,6 +204,7 @@ function paint(html) {
   $('#app').innerHTML = html;
   return true;
 }
+const isNewYear = () => state.quiz.id === 'nyttar';
 const mine = () => state.players.find(p => p.id === state.me?.id);
 const header = p => `<div class="me"><span class="face">${face(p.avatar)}</span><strong>${esc(p.name)}</strong>
   <span class="right">${state.phase === 'question' || state.phase === 'review' ? t('Spørsmål {0} av {1}', state.index + 1, state.total) : ''}</span></div>`;
@@ -252,7 +259,7 @@ function paintAvatars() {
   input.readOnly = !!fixed;
   setLanguage();
   $('label[for=name]').textContent = t(fixed ? 'Du spiller som' : 'Hva heter du?');
-  $('legend').textContent = t('Hvem skal sitte i sleden din?');
+  $('legend').textContent = t(isNewYear() ? 'Hvem skal ri på raketten din?' : 'Hvem skal sitte i sleden din?');
   $('.main-btn').textContent = t('Bli med');
   document.querySelectorAll('.avatars button').forEach(b => {
     b.disabled = taken.includes(b.dataset.a);
@@ -298,13 +305,13 @@ function renderReview(p) {
   paint(`${header(p)}<div class="center">
     <div class="result ${state.revealed ? (ok ? 'ok' : 'no') : ''}">
       <div class="big">${has ? guess : '–'}</div>
-      <p>${!state.revealed ? t(p.random ? 'Dette tallet fikk du tilfeldig' : has ? 'Dette svarte du' : 'Du svarte ikke') : ok ? t('Riktig! Sleden din rykker frem.') : t('Feil. Riktig svar er {0}.', state.answer)}</p>
+      <p>${!state.revealed ? t(p.random ? 'Dette tallet fikk du tilfeldig' : has ? 'Dette svarte du' : 'Du svarte ikke') : ok ? t(isNewYear() ? 'Riktig! Raketten din skyter fart.' : 'Riktig! Sleden din rykker frem.') : t('Feil. Riktig svar er {0}.', state.answer)}</p>
     </div>
     <h2>${t('{0} poeng, {1}. plass', p.score, p.place)}</h2></div>`);
 }
 function renderFinal(p) {
   message(p, p.place <= 3 ? ['🥇', '🥈', '🥉'][p.place - 1] : face(p.avatar),
-    p.place === 1 ? t('Du vant!') : t('{0}. plass', p.place), t(state.quiz.id === 'nyttar' ? 'Du fikk {0} av {1} poeng. Godt nytt år!' : 'Du fikk {0} av {1} poeng. God jul!', p.score, state.total));
+    p.place === 1 ? t('Du vant!') : t('{0}. plass', p.place), t(isNewYear() ? 'Du fikk {0} av {1} poeng. Godt nytt år!' : 'Du fikk {0} av {1} poeng. God jul!', p.score, state.total));
 }
 </script>
 </body>
