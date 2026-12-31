@@ -22,16 +22,16 @@ if (PUBLIC_URL && HOST_CODE.length < 10) {
 
 // The quizzes the host can choose between in the lobby.
 const QUIZZES = Object.fromEntries([
-  ['jul', 'Julequiz', 'questions.json'],
-  ['nyttar', 'Nyttårsquiz', 'questions-nyttar.json'],
-].map(([id, name, file]) => {
+  ['jul', 'Julequiz', 'questions.json', '/logo.svg'],
+  ['nyttar', 'Nyttårsquiz', 'questions-nyttar.json', '/logo-nyttar.svg'],
+].map(([id, name, file, logo]) => {
   const questions = JSON.parse(fs.readFileSync(path.join(__dirname, file), 'utf8'));
   const numbers = questions.map(q => q.answer).sort((a, b) => a - b);
   if (new Set(numbers).size !== numbers.length) {
     console.error(`To spørsmål i ${file} har samme svar. Hvert tall kan bare brukes én gang.`);
     process.exit(1);
   }
-  return [id, { name, questions, numbers }];
+  return [id, { name, logo, questions, numbers }];
 }));
 
 // Family figures from the logo (public/figur) and the only name each can have. Also listed in public/felles.js.
@@ -94,7 +94,7 @@ function view(token) {
   return {
     phase, index, revealed, step: step(),
     open: game.open !== false, // answers open when the TV has finished reading the question
-    quiz: { id: game.quiz, name: quiz().name },
+    quiz: { id: game.quiz, name: quiz().name, logo: quiz().logo },
     quizzes: Object.entries(QUIZZES).map(([id, { name }]) => ({ id, name })),
     total: quiz().questions.length,
     numbers: quiz().numbers,
@@ -247,6 +247,7 @@ const FILES = {
   '/tv': ['tv.html', 'text/html'],
   '/vert': ['vert.html', 'text/html'],
   '/logo.svg': ['logo.svg', 'image/svg+xml'],
+  '/logo-nyttar.svg': ['logo-nyttar.svg', 'image/svg+xml'],
   ...Object.fromEntries(Object.keys(FAMILY).map(f => [`/figur/${f}.svg`, [`figur/${f}.svg`, 'image/svg+xml']])),
   '/felles.css': ['felles.css', 'text/css'],
   '/felles.js': ['felles.js', 'text/javascript'],

@@ -53,6 +53,7 @@ async function play(quiz) {
   await post('/api/host', { action: 'quiz', id: 'finnes ikke', step: 'lobby:0:false' });
   await post('/api/host', { action: 'quiz', id: quiz, step: 'lobby:0:false' });
   assert.equal((await look()).quiz.id, quiz);
+  assert.equal((await fetch(base + (await look()).quiz.logo)).status, 200);
   assert.deepEqual((await look()).numbers, Q.map(q => q.answer).sort((a, b) => a - b));
   assert.equal((await host('next')).status, 400, 'cannot start without players');
   const a = (await post('/api/join', { name: 'Anne', avatar: '🎅' })).token;

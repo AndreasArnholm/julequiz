@@ -3,6 +3,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // An avatar is an emoji or one of the family figures from the logo.
 // Each figure can only have this name. Also listed in server.js, which enforces it.
+// Changes a picture only when it is a different one, so that it does not flicker.
+const setLogo = (img, src) => { if (img.getAttribute('src') !== src) img.src = src; };
 const FAMILY = { far: 'Carsten', mor: 'Vichittra', datter: 'Elin', sonn: 'Andreas', ludmila: 'Ludmila', per: 'Per', jan: 'Jan', elisa: 'Elisa', arnar: 'Arnar', lars: 'Lars', line: 'Line', marit: 'Marit', vivian: 'Vivian', sunniva: 'Sunniva', anh: 'Anh' };
 const face = a => FAMILY[a] ? `<img class="figur" src="/figur/${a}.svg" alt="${FAMILY[a]}">` : a;
 

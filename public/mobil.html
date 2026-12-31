@@ -217,7 +217,7 @@ function renderJoin() {
   if (screen !== 'join') {
     screen = 'join';
     painted = '';
-    $('#app').innerHTML = `<div class="brand"><img src="/logo.svg" alt=""><h1></h1></div>
+    $('#app').innerHTML = `<div class="brand"><img alt=""><h1></h1></div>
       <form id="join" style="display:contents">
         <div><label for="name">Hva heter du?</label>
         <input id="name" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done"></div>
@@ -242,6 +242,7 @@ function renderJoin() {
 }
 function paintAvatars() {
   $('.brand h1').textContent = document.title;
+  setLogo($('.brand img'), state.quiz.logo);
   const taken = state.players.map(p => p.avatar);
   if (!avatar || taken.includes(avatar)) avatar = state.avatars.find(a => !taken.includes(a)) || state.avatars[0];
   // A family figure decides the name. Choosing something else brings back what was typed.

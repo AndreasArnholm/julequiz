@@ -15,4 +15,4 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 [hidden] { display: none !important; }
 .knit { background-color: var(--red); background-image: var(--knit); background-repeat: repeat-x; background-position: center; background-size: auto 100%; }
-.figur { height: 1.35em; width: auto; display: inline-block; vertical-align: -.3em; }
+.figur { aspect-ratio: 180 / 214; height: 1.35em; width: auto; display: inline-block; vertical-align: -.3em; }

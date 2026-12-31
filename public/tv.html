@@ -24,6 +24,7 @@
 
   .lobby { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr auto; gap: calc(5 * var(--u)); align-items: center; }
   .logo { height: calc(14 * var(--u)); display: block; margin-bottom: calc(1.4 * var(--u)); }
+  .logo.big { height: calc(19 * var(--u)); }
   .lobby h1 { font-size: calc(5.9 * var(--u)); white-space: nowrap; }
   .lobby .chip { font-size: calc(var(--chip, 1.6) * var(--u)); }
   .lobby .lead { font-size: calc(1.9 * var(--u)); line-height: 1.4; margin: calc(1 * var(--u)) 0 calc(1.5 * var(--u)); color: var(--wool-dim); max-width: 26em; }
@@ -486,7 +487,7 @@ function render() {
 
 function lobby(fresh) {
   if (fresh) {
-    $('#app').innerHTML = `<div class="lobby"><div><img class="logo" src="/logo.svg" alt=""><h1></h1>
+    $('#app').innerHTML = `<div class="lobby"><div><img class="logo" alt=""><h1></h1>
       <div class="choose" role="group" aria-label="Velg quiz">${state.quizzes.map(q => `<button data-quiz="${q.id}">${q.name}</button>`).join('')}</div>
       <p class="lead">Svarene er tall, og hvert tall kan bare brukes én gang.</p>
       <div class="chips"></div></div>
@@ -500,6 +501,8 @@ function lobby(fresh) {
     };
   }
   $('.lobby h1').textContent = document.title;
+  setLogo($('.logo'), state.quiz.logo);
+  $('.logo').classList.toggle('big', isNewYear() && state.players.length <= 5); // there is room when few are playing
   document.querySelectorAll('.choose button').forEach(b => b.setAttribute('aria-pressed', b.dataset.quiz === state.quiz.id));
   $('.chips').innerHTML = chips();
   fitChips($('.chips'), 1.6);
