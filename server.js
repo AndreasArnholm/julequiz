@@ -28,7 +28,7 @@ if (new Set(NUMBERS).size !== NUMBERS.length) {
 }
 
 // Family figures from the logo (public/figur) and the only name each can have. Also listed in public/felles.js.
-const FAMILY = { far: 'Carsten', mor: 'Vichittra', datter: 'Elin', sonn: 'Andreas', ludmila: 'Ludmila', per: 'Per', jan: 'Jan', elisa: 'Elisa', arnar: 'Arnar', lars: 'Lars', line: 'Line', marit: 'Marit' };
+const FAMILY = { far: 'Carsten', mor: 'Vichittra', datter: 'Elin', sonn: 'Andreas', ludmila: 'Ludmila', per: 'Per', jan: 'Jan', elisa: 'Elisa', arnar: 'Arnar', lars: 'Lars', line: 'Line', marit: 'Marit', vivian: 'Vivian', sunniva: 'Sunniva', anh: 'Anh' };
 const AVATARS = ['🎅', '🤶', '⛄', '🦌', '🐧', '🎄', '🧝', '🐻', '🦊', '🐷', '🐱', '🎁', '⭐', '🍪', '🦉', '🐶',
   ...Object.keys(FAMILY)];
 const COLORS = ['#e0394a', '#2f9e6e', '#f0b429', '#4f8fe6', '#e8793a', '#a06bd6', '#2bb3b1', '#e36aa5',

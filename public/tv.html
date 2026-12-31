@@ -35,7 +35,7 @@
   .lobby .chip { cursor: pointer; } .lobby .chip:hover { text-decoration: line-through; }
 
   /* Locking an answer: the padlock snaps shut, the chip bounces and sparks fly, in time with the sound. */
-  .ask .chip { position: relative; }
+  .ask .chip { position: relative; font-size: calc(var(--chip, 1.9) * var(--u)); }
   .lock { width: .8em; height: 1em; overflow: visible; opacity: .4; }
   .lock path { fill: none; stroke: currentColor; stroke-width: 3; transform: translateY(-5px) rotate(-18deg); transform-origin: 17px 11px; transition: transform .08s ease-in; }
   .lock rect { fill: currentColor; }
@@ -89,7 +89,7 @@
   .lane.ok .sled { animation: hop .43s 3; }
   @keyframes hop { 50% { transform: translateY(-9%) rotate(-4deg); } }
 
-  .final { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.7fr 1fr; gap: calc(5 * var(--u)); align-items: end; }
+  .final { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 1.7fr 1fr; gap: calc(5 * var(--u)); align-items: end; }
   .final.solo { grid-template-columns: 1fr; }
   .podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(1 * var(--u)); align-items: end; height: 100%; }
   .spot { text-align: center; animation: rise .8s both cubic-bezier(.2, .9, .3, 1); }
@@ -101,7 +101,7 @@
   .p1 .block { background: var(--gold); height: calc(20 * var(--u)); } .p2 .block { height: calc(14 * var(--u)); } .p3 .block { height: calc(9.5 * var(--u)); }
   .p1 { animation-delay: 3.4s; order: 2; } .p2 { animation-delay: 1.9s; order: 1; } .p3 { animation-delay: .4s; order: 3; }
   @keyframes rise { from { transform: translateY(60%); opacity: 0; } }
-  .rest { list-style: none; padding: 0 0 calc(1 * var(--u)); font-size: min(calc(2 * var(--u)), calc(30 * var(--u) / var(--n))); align-self: center; animation: rise .8s 4.4s both; }
+  .rest { list-style: none; padding: 0 0 calc(1 * var(--u)); font-size: min(calc(2 * var(--u)), calc(19 * var(--u) / var(--n))); align-self: center; animation: rise .8s 4.4s both; }
   .rest li { display: flex; gap: .7em; padding: .35em 0; border-bottom: 1px solid #ffffff2b; } .rest li span:last-child { margin-left: auto; font-weight: 700; }
 
   dialog { margin: auto; border: 0; border-radius: 16px; padding: 28px; background: var(--wool); color: var(--navy); font-size: 1.3rem; max-width: 460px; }
@@ -505,6 +505,9 @@ function question(fresh, forward) {
   if (box.dataset.ids !== ids) {
     box.dataset.ids = ids;
     box.innerHTML = state.players.map((p, i) => `<div class="chip" style="--i:${i}"><span>${face(p.avatar)}</span>${esc(p.name)}${padlock}</div>`).join('');
+    // Many players: smaller names, so that they never take more than two rows.
+    const rows = () => new Set([...box.children].map(c => c.offsetTop)).size;
+    for (let size = 1.9; size >= 1.1 && (box.style.setProperty('--chip', size), rows() > 2); size -= .1);
   }
   const n = state.players.filter(p => p.answered).length, all = state.players.length;
   const news = fresh ? [] : state.players.filter(p => p.answered && !locked.has(p.id));

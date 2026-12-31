@@ -56,7 +56,7 @@ async function hosted() {
   assert.equal((await post('/api/join', { name: 'anne' })).token, a, 'offline player can rejoin by name');
   let s = await look(a);
   assert.notEqual(s.players[0].avatar, s.players[1].avatar);
-  for (const [avatar, name] of Object.entries({ sonn: 'Andreas', mor: 'Vichittra', far: 'Carsten', datter: 'Elin', ludmila: 'Ludmila', per: 'Per', jan: 'Jan', elisa: 'Elisa', arnar: 'Arnar', lars: 'Lars', line: 'Line', marit: 'Marit' })) {
+  for (const [avatar, name] of Object.entries({ sonn: 'Andreas', mor: 'Vichittra', far: 'Carsten', datter: 'Elin', ludmila: 'Ludmila', per: 'Per', jan: 'Jan', elisa: 'Elisa', arnar: 'Arnar', lars: 'Lars', line: 'Line', marit: 'Marit', vivian: 'Vivian', sunniva: 'Sunniva', anh: 'Anh' })) {
     const { token } = await post('/api/join', { name: 'Tull', avatar });
     const v = await look(token), me = v.players.find(p => p.id === v.me.id);
     assert.deepEqual([me.name, me.avatar], [name, avatar], 'a family figure decides the name');
