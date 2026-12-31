@@ -20,12 +20,19 @@ if (PUBLIC_URL && HOST_CODE.length < 10) {
   process.exit(1);
 }
 
-const QUESTIONS = JSON.parse(fs.readFileSync(path.join(__dirname, 'questions.json'), 'utf8'));
-const NUMBERS = QUESTIONS.map(q => q.answer).sort((a, b) => a - b);
-if (new Set(NUMBERS).size !== NUMBERS.length) {
-  console.error('To spørsmål i questions.json har samme svar. Hvert tall kan bare brukes én gang.');
-  process.exit(1);
-}
+// The quizzes the host can choose between in the lobby.
+const QUIZZES = Object.fromEntries([
+  ['jul', 'Julequiz', 'questions.json'],
+  ['nyttar', 'Nyttårsquiz', 'questions-nyttar.json'],
+].map(([id, name, file]) => {
+  const questions = JSON.parse(fs.readFileSync(path.join(__dirname, file), 'utf8'));
+  const numbers = questions.map(q => q.answer).sort((a, b) => a - b);
+  if (new Set(numbers).size !== numbers.length) {
+    console.error(`To spørsmål i ${file} har samme svar. Hvert tall kan bare brukes én gang.`);
+    process.exit(1);
+  }
+  return [id, { name, questions, numbers }];
+}));
 
 // Family figures from the logo (public/figur) and the only name each can have. Also listed in public/felles.js.
 const FAMILY = { far: 'Carsten', mor: 'Vichittra', datter: 'Elin', sonn: 'Andreas', ludmila: 'Ludmila', per: 'Per', jan: 'Jan', elisa: 'Elisa', arnar: 'Arnar', lars: 'Lars', line: 'Line', marit: 'Marit', vivian: 'Vivian', sunniva: 'Sunniva', anh: 'Anh' };
@@ -36,11 +43,13 @@ const COLORS = ['#e0394a', '#2f9e6e', '#f0b429', '#4f8fe6', '#e8793a', '#a06bd6'
 
 // ---------- Game state ----------
 // phase: lobby -> question -> pause -> review -> final
-const newGame = () => ({ phase: 'lobby', index: 0, revealed: false, open: false, players: [] });
+const newGame = (quiz = 'jul') => ({ quiz, phase: 'lobby', index: 0, revealed: false, open: false, players: [] });
 let game = newGame();
+const quiz = () => QUIZZES[game.quiz];
 try {
   const saved = JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8'));
-  if (!(saved.index < QUESTIONS.length)) throw new Error('questions were removed');
+  saved.quiz ||= 'jul'; // saved before there was a choice
+  if (!(saved.index < QUIZZES[saved.quiz].questions.length)) throw new Error('questions were removed');
   game = saved;
   console.log('Fortsetter spillet som var i gang.');
 } catch { /* no saved game */ }
@@ -54,7 +63,7 @@ const isOnline = p => [...clients].some(c => c.token === p.token);
 function fillMissing() {
   for (const p of game.players) {
     if (game.index in p.answers) continue;
-    const used = Object.values(p.answers), free = NUMBERS.filter(n => !used.includes(n));
+    const used = Object.values(p.answers), free = quiz().numbers.filter(n => !used.includes(n));
     p.answers[game.index] = free[crypto.randomInt(free.length)];
     (p.random ||= {})[game.index] = true;
   }
@@ -72,8 +81,8 @@ const step = () => `${game.phase}:${game.index}:${game.revealed}`;
 function score(p) {
   let counted = 0;
   if (game.phase === 'review') counted = game.index + (game.revealed ? 1 : 0);
-  if (game.phase === 'final') counted = QUESTIONS.length;
-  return QUESTIONS.slice(0, counted).filter((q, i) => p.answers[i] === q.answer).length;
+  if (game.phase === 'final') counted = quiz().questions.length;
+  return quiz().questions.slice(0, counted).filter((q, i) => p.answers[i] === q.answer).length;
 }
 
 function view(token) {
@@ -85,17 +94,19 @@ function view(token) {
   return {
     phase, index, revealed, step: step(),
     open: game.open !== false, // answers open when the TV has finished reading the question
-    total: QUESTIONS.length,
-    numbers: NUMBERS,
+    quiz: { id: game.quiz, name: quiz().name },
+    quizzes: Object.entries(QUIZZES).map(([id, { name }]) => ({ id, name })),
+    total: quiz().questions.length,
+    numbers: quiz().numbers,
     avatars: AVATARS,
-    question: showsQuestion ? QUESTIONS[index].text : null,
+    question: showsQuestion ? quiz().questions[index].text : null,
     // Subtitles. The TV shows the chosen language once the question has been read.
-    thai: token === 'tv' && phase === 'question' ? QUESTIONS[index].thai || null : null,
-    russisk: token === 'tv' && phase === 'question' ? QUESTIONS[index].russisk || null : null,
+    thai: token === 'tv' && phase === 'question' ? quiz().questions[index].thai || null : null,
+    russisk: token === 'tv' && phase === 'question' ? quiz().questions[index].russisk || null : null,
     // Illustration (public/bilder/<image>.svg), shown on the TV once the question has been read.
-    image: token === 'tv' && phase === 'question' && game.open !== false ? QUESTIONS[index].image || null : null,
+    image: token === 'tv' && phase === 'question' && game.open !== false ? quiz().questions[index].image || null : null,
     // The answer never leaves the server before it is revealed.
-    answer: phase === 'review' && revealed ? QUESTIONS[index].answer : null,
+    answer: phase === 'review' && revealed ? quiz().questions[index].answer : null,
     players: game.players.map((p, i) => ({
       id: p.id, name: p.name, avatar: p.avatar, color: p.color,
       online: isOnline(p),
@@ -147,7 +158,7 @@ function answer({ token, index, value }) {
   if (game.phase !== 'question' || index !== game.index) throw new UserError('Dette spørsmålet er avsluttet.');
   if (game.open === false) throw new UserError('Vent til spørsmålet er lest opp.');
   if (index in p.answers) throw new UserError('Du har allerede svart.');
-  if (!NUMBERS.includes(value)) throw new UserError('Ugyldig tall.');
+  if (!quiz().numbers.includes(value)) throw new UserError('Ugyldig tall.');
   if (Object.values(p.answers).includes(value)) throw new UserError('Du har allerede brukt dette tallet.');
   p.answers[index] = value;
   changed();
@@ -157,7 +168,7 @@ function answer({ token, index, value }) {
 function host({ action, step: seen, id }) {
   // Ignore a double press: the screen must have seen the current step.
   if (seen !== step()) return {};
-  const last = QUESTIONS.length - 1;
+  const last = quiz().questions.length - 1;
   if (action === 'next') {
     if (game.phase === 'lobby') {
       if (!game.players.length) throw new UserError('Ingen er med ennå.');
@@ -191,7 +202,10 @@ function host({ action, step: seen, id }) {
   } else if (action === 'kick') {
     game.players = game.players.filter(p => p.id !== id);
   } else if (action === 'reset') {
-    game = newGame();
+    game = newGame(game.quiz);
+  } else if (action === 'quiz') {
+    if (game.phase !== 'lobby' || !Object.hasOwn(QUIZZES, id)) return {};
+    game.quiz = id;
   }
   changed();
   return {};

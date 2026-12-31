@@ -81,6 +81,7 @@ const THAI = {
   'Du vant!': 'คุณชนะ!',
   '{0}. plass': 'อันดับที่ {0}',
   'Du fikk {0} av {1} poeng. God jul!': 'คุณได้ {0} จาก {1} คะแนน สุขสันต์วันคริสต์มาส!',
+  'Du fikk {0} av {1} poeng. Godt nytt år!': 'คุณได้ {0} จาก {1} คะแนน สวัสดีปีใหม่!',
   // Messages from the server
   'Figuren er allerede valgt. Velg en annen.': 'ตัวละครนี้ถูกเลือกแล้ว กรุณาเลือกตัวอื่น',
   'Skriv inn navnet ditt.': 'กรุณาใส่ชื่อของคุณ',
@@ -120,6 +121,7 @@ const NYNORSK = {
   'Du vant!': 'Du vann!',
   '{0}. plass': '{0}. plass',
   'Du fikk {0} av {1} poeng. God jul!': 'Du fekk {0} av {1} poeng. God jol!',
+  'Du fikk {0} av {1} poeng. Godt nytt år!': 'Du fekk {0} av {1} poeng. Godt nytt år!',
   // Messages from the server
   'Figuren er allerede valgt. Velg en annen.': 'Figuren er allereie vald. Vel ein annan.',
   'Skriv inn navnet ditt.': 'Skriv inn namnet ditt.',
@@ -159,6 +161,7 @@ const RUSSIAN = {
   'Du vant!': 'Ты победила!',
   '{0}. plass': '{0}-е место',
   'Du fikk {0} av {1} poeng. God jul!': 'Твои очки: {0} из {1}. С Рождеством!',
+  'Du fikk {0} av {1} poeng. Godt nytt år!': 'Твои очки: {0} из {1}. С Новым годом!',
   // Messages from the server
   'Figuren er allerede valgt. Velg en annen.': 'Этот персонаж уже занят. Выбери другого.',
   'Skriv inn navnet ditt.': 'Введи своё имя.',
@@ -200,6 +203,7 @@ const header = p => `<div class="me"><span class="face">${face(p.avatar)}</span>
   <span class="right">${state.phase === 'question' || state.phase === 'review' ? t('Spørsmål {0} av {1}', state.index + 1, state.total) : ''}</span></div>`;
 
 function render() {
+  document.title = `Arnholms ${state.quiz.name}`;
   const p = mine();
   if (!p) return renderJoin();
   setLanguage();
@@ -213,7 +217,7 @@ function renderJoin() {
   if (screen !== 'join') {
     screen = 'join';
     painted = '';
-    $('#app').innerHTML = `<div class="brand"><img src="/logo.svg" alt=""><h1>Arnholms Julequiz</h1></div>
+    $('#app').innerHTML = `<div class="brand"><img src="/logo.svg" alt=""><h1></h1></div>
       <form id="join" style="display:contents">
         <div><label for="name">Hva heter du?</label>
         <input id="name" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done"></div>
@@ -237,6 +241,7 @@ function renderJoin() {
   paintAvatars();
 }
 function paintAvatars() {
+  $('.brand h1').textContent = document.title;
   const taken = state.players.map(p => p.avatar);
   if (!avatar || taken.includes(avatar)) avatar = state.avatars.find(a => !taken.includes(a)) || state.avatars[0];
   // A family figure decides the name. Choosing something else brings back what was typed.
@@ -298,7 +303,7 @@ function renderReview(p) {
 }
 function renderFinal(p) {
   message(p, p.place <= 3 ? ['🥇', '🥈', '🥉'][p.place - 1] : face(p.avatar),
-    p.place === 1 ? t('Du vant!') : t('{0}. plass', p.place), t('Du fikk {0} av {1} poeng. God jul!', p.score, state.total));
+    p.place === 1 ? t('Du vant!') : t('{0}. plass', p.place), t(state.quiz.id === 'nyttar' ? 'Du fikk {0} av {1} poeng. Godt nytt år!' : 'Du fikk {0} av {1} poeng. God jul!', p.score, state.total));
 }
 </script>
 </body>

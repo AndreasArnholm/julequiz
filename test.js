@@ -1,10 +1,10 @@
-// Plays a whole game against a separate test server, without touching a saved game.
+// Plays both quizzes against a separate test server, without touching a saved game.
 const { spawn } = require('child_process');
 const assert = require('assert');
 const fs = require('fs'), os = require('os'), path = require('path');
 const PORT = 3999, base = `http://127.0.0.1:${PORT}`;
 const SAVE_FILE = path.join(os.tmpdir(), `julequiz-test-${process.pid}.json`);
-const Q = require('./questions.json');
+const QUIZZES = { jul: require('./questions.json'), nyttar: require('./questions-nyttar.json') };
 const env = { ...process.env, PORT, HOST: '127.0.0.1', SAVE_FILE };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let srv;
@@ -45,11 +45,15 @@ async function hosted() {
   assert.equal((await send('/api/host', next, 'vert=feil')).status, 403);
   assert.equal((await send('/api/host', next, cookie)).status, 200);
   assert.equal((await seen('')).question, null, 'visitors cannot read the questions');
-  assert.equal((await seen(cookie)).question, Q[0].text);
+  assert.equal((await seen(cookie)).question, QUIZZES.nyttar[0].text, 'the choice survives a restart');
 }
 
-(async () => {
-  await start();
+async function play(quiz) {
+  const Q = QUIZZES[quiz];
+  await post('/api/host', { action: 'quiz', id: 'finnes ikke', step: 'lobby:0:false' });
+  await post('/api/host', { action: 'quiz', id: quiz, step: 'lobby:0:false' });
+  assert.equal((await look()).quiz.id, quiz);
+  assert.deepEqual((await look()).numbers, Q.map(q => q.answer).sort((a, b) => a - b));
   assert.equal((await host('next')).status, 400, 'cannot start without players');
   const a = (await post('/api/join', { name: 'Anne', avatar: '🎅' })).token;
   const b = (await post('/api/join', { name: 'Bo', avatar: '🎅' })).token;
@@ -65,6 +69,8 @@ async function hosted() {
     await post('/api/host', { action: 'kick', id: me.id, step: 'lobby:0:false' });
   }
   await host('next');
+  await post('/api/host', { action: 'quiz', id: quiz === 'jul' ? 'nyttar' : 'jul', step: (await look()).step });
+  assert.equal((await look()).quiz.id, quiz, 'the quiz cannot be changed while playing');
   for (let i = 0; i < Q.length; i++) {
     s = await look(a);
     assert.equal(s.question, null, 'phones never get the question');
@@ -114,6 +120,13 @@ async function hosted() {
   assert.equal(s.phase, 'final'); assert.deepEqual(s.players.map(p => p.place), [1, 2]);
   assert(!JSON.stringify(s).includes(a), 'tokens are never shared');
   await host('reset'); assert.equal((await look()).players.length, 0);
+  assert.equal((await look()).quiz.id, quiz, 'a new game keeps the chosen quiz');
+}
+
+(async () => {
+  await start();
+  assert.equal((await look()).quiz.id, 'jul');
+  for (const quiz of Object.keys(QUIZZES)) await play(quiz);
   await hosted();
   console.log('Alt OK');
 })().catch(e => { console.error(e); process.exitCode = 1; }).finally(() => { srv.kill(); fs.rmSync(SAVE_FILE, { force: true }); });

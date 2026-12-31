@@ -9,7 +9,7 @@ ARG VERSION=dev
 ENV NODE_ENV=production VERSION=$VERSION SAVE_FILE=/data/spill.json
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
-COPY package.json server.js questions.json ./
+COPY package.json server.js questions.json questions-nyttar.json ./
 COPY public ./public
 # The saved game must survive a new version, so /data is a volume that the node user can write to.
 COPY --chown=node:node deploy/data /data

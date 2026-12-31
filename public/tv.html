@@ -25,10 +25,13 @@
   .lobby { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr auto; gap: calc(5 * var(--u)); align-items: center; }
   .logo { height: calc(14 * var(--u)); display: block; margin-bottom: calc(1.4 * var(--u)); }
   .lobby h1 { font-size: calc(5.9 * var(--u)); white-space: nowrap; }
-  .lobby .chip { font-size: calc(1.6 * var(--u)); }
+  .lobby .chip { font-size: calc(var(--chip, 1.6) * var(--u)); }
   .lobby .lead { font-size: calc(1.9 * var(--u)); line-height: 1.4; margin: calc(1 * var(--u)) 0 calc(1.5 * var(--u)); color: var(--wool-dim); max-width: 26em; }
   .qr { background: var(--wool); color: var(--navy); border-radius: calc(1.4 * var(--u)); padding: calc(1.4 * var(--u)); text-align: center; width: calc(31 * var(--u)); }
   .qr img { width: 100%; display: block; } .qr strong { font-size: calc(1.9 * var(--u)); display: block; } .qr span { font-size: calc(1.4 * var(--u)); }
+  .choose { display: flex; gap: calc(1 * var(--u)); margin: calc(1 * var(--u)) 0 calc(1.6 * var(--u)); }
+  .choose button { font-size: calc(1.8 * var(--u)); padding: .5em 1.1em; border-radius: .6em; background: var(--navy-soft); color: var(--wool); }
+  .choose button[aria-pressed=true] { background: var(--gold); color: var(--navy-deep); font-weight: 700; }
   .chips { display: flex; flex-wrap: wrap; gap: calc(.9 * var(--u)); }
   .chip { display: flex; align-items: center; gap: .5em; font-size: calc(1.9 * var(--u)); padding: .3em .8em .3em .5em; border-radius: 9em; background: var(--navy-soft); transition: background .3s, opacity .3s; }
   .chip.done { background: var(--green); } .chip.off { opacity: .45; }
@@ -137,6 +140,8 @@ function note(text, ms) {
   if (ms) noteTimer = setTimeout(() => { $('#note').textContent = ''; armed = false; }, ms);
 }
 
+const isNewYear = () => state?.quiz.id === 'nyttar';
+
 // ---------- Sound ----------
 let audio;
 function tones(notes) {
@@ -207,6 +212,8 @@ const SOUND = {
     tones([[659, 0, .3], [659, .2, .3], [659, .4, .5], [659, .8, .3], [659, 1, .3], [659, 1.2, .5], [659, 1.6, .3], [784, 1.8, .3], [523, 2, .4], [587, 2.3, .2], [659, 2.4, 1]]);
     sleighBells([0, .2, .4, .6, .8, 1, 1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.4]);
   },
+  // The start of Auld Lang Syne, for the New Year quiz.
+  newYear: () => tones([[392, 0, .4], [523, .35, .6], [523, .87, .3], [523, 1.05, .4], [659, 1.4, .5], [587, 1.75, .6], [523, 2.27, .3], [587, 2.45, .4], [659, 2.8, 1.2]]),
   right: () => tones([[784, 0], [988, .11], [1175, .22], [1568, .33, .9]]),
   nobody: () => tones([[330, 0], [262, .2, .8]]),
   final: () => tones([[392, .4], [523, 1.9], [523, 3.4], [659, 3.55], [784, 3.7], [1047, 3.85, 1.6]]),
@@ -222,6 +229,13 @@ const TUNES = [
     notes: 'G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 C5:1 B4:1 C5:2 G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 C5:1 B4:1 C5:2 D5:1.5 E5:.5 F5:1 D5:1 E5:1.5 F5:.5 G5:1 D5:1 E5:.5 F#5:.5 G5:1 A5:.5 B5:.5 C6:1 B5:1 A5:1 G5:2 G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 A5:.5 A5:.5 A5:.5 A5:.5 G5:1.5 F5:.5 E5:1 D5:1 C5:2' },
   { bar: 3, pickup: 1, bass: 'C F D G E A G C', // We Wish You a Merry Christmas
     notes: 'G4:1 C5:1 C5:.5 D5:.5 C5:.5 B4:.5 A4:1 A4:1 A4:1 D5:1 D5:.5 E5:.5 D5:.5 C5:.5 B4:1 G4:1 G4:1 E5:1 E5:.5 F5:.5 E5:.5 D5:.5 C5:1 A4:1 G4:.5 G4:.5 A4:1 D5:1 B4:1 C5:3' },
+];
+// Auld Lang Syne and Ode to Joy, for the New Year quiz.
+const NEW_YEAR_TUNES = [
+  { bar: 4, pickup: 1, bass: 'C G C F C G F C C G C F C G F C',
+    notes: 'G4:1 C5:1.5 C5:.5 C5:1 E5:1 D5:1.5 C5:.5 D5:1 E5:1 C5:1.5 C5:.5 E5:1 G5:1 A5:3 A5:1 G5:1.5 E5:.5 E5:1 C5:1 D5:1.5 C5:.5 D5:1 E5:1 C5:1.5 A4:.5 A4:1 G4:1 C5:3 A5:1 G5:1.5 E5:.5 E5:1 C5:1 D5:1.5 C5:.5 D5:1 A5:1 G5:1.5 E5:.5 E5:1 G5:1 A5:3 A5:1 G5:1.5 E5:.5 E5:1 C5:1 D5:1.5 C5:.5 D5:1 E5:1 C5:1.5 A4:.5 A4:1 G4:1 C5:3' },
+  { bar: 4, pickup: 0, bass: 'C G C G C G C C',
+    notes: 'E5:1 E5:1 F5:1 G5:1 G5:1 F5:1 E5:1 D5:1 C5:1 C5:1 D5:1 E5:1 E5:1.5 D5:.5 D5:2 E5:1 E5:1 F5:1 G5:1 G5:1 F5:1 E5:1 D5:1 C5:1 C5:1 D5:1 E5:1 D5:1.5 C5:.5 C5:2' },
 ];
 const PITCH = { C: 0, D: 2, E: 4, F: 5, 'F#': 6, G: 7, A: 9, B: 11 };
 const hertz = (name, octave) => 440 * 2 ** ((PITCH[name] + 12 * (octave + 1) - 69) / 12);
@@ -255,7 +269,8 @@ function startMusic() {
   m.out.gain.setValueAtTime(0, audio.currentTime);
   m.out.gain.linearRampToValueAtTime(MUSIC_VOLUME, audio.currentTime + 1.5);
   m.out.connect(audio.destination);
-  (function loop() { m.timer = setTimeout(loop, playTune(m, TUNES[m.tune++ % TUNES.length]) * 1000); })();
+  const tunes = isNewYear() ? NEW_YEAR_TUNES : TUNES;
+  (function loop() { m.timer = setTimeout(loop, playTune(m, tunes[m.tune++ % tunes.length]) * 1000); })();
 }
 function stopMusic() {
   if (!music) return;
@@ -320,8 +335,13 @@ async function readQuestion(withSanta) {
 }
 async function perform(run, withSanta) {
   if (withSanta) {
-    SOUND.jingle();
-    await say(run, 'Ho, ho, ho!', 'Finn', { pitch: .4, rate: .95 });
+    if (isNewYear()) {
+      SOUND.newYear();
+      await say(run, 'Tre, to, en!', 'Finn', { rate: .9 });
+    } else {
+      SOUND.jingle();
+      await say(run, 'Ho, ho, ho!', 'Finn', { pitch: .4, rate: .95 });
+    }
   }
   if (run === speechRun) await sayQuestion(run, at => { if (run === speechRun) showWords(at); });
 }
@@ -371,7 +391,7 @@ async function sayAnswer(right) {
   const text = `Svaret er ${state.answer}.${right ? '' : ' Ingen klarte den!'}`;
   await new Promise(r => setTimeout(r, 700));
   await say(run, text, 'Pernille', { rate: .95 });
-  if (overtaking) await say(run, `Ho, ho, ho! ${ahead.name} tar ledelsen!`, 'Finn', { pitch: .4, rate: .95 });
+  if (overtaking) await say(run, `${isNewYear() ? 'Hurra' : 'Ho, ho, ho'}! ${ahead.name} tar ledelsen!`, 'Finn', isNewYear() ? { rate: .95 } : { pitch: .4, rate: .95 });
 }
 
 // ---------- Host controls ----------
@@ -427,7 +447,7 @@ addEventListener('keydown', e => {
   if (e.target.id === 'subs') return; // the keys belong to the menu
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || $('#dlg').open) return;
   if ([' ', 'Enter', 'ArrowRight', 'PageDown'].includes(e.key)) {
-    if (e.target.closest('footer button') && e.key !== 'ArrowRight' && e.key !== 'PageDown') return;
+    if (e.target.closest('footer button, .choose button') && e.key !== 'ArrowRight' && e.key !== 'PageDown') return;
     e.preventDefault(); next();
   } else if (['ArrowLeft', 'PageUp'].includes(e.key)) back();
   else if (e.key.toLowerCase() === 'f') fullscreen();
@@ -446,6 +466,7 @@ const sled = color => `<svg viewBox="0 0 100 44"><path d="M8 40H84Q97 40 95 27" 
 
 function render() {
   const { phase } = state;
+  document.title = `Arnholms ${state.quiz.name}`;
   const key = phase === 'review' ? `review:${state.players.map(p => p.id)}` : phase === 'question' ? state.step : phase;
   const fresh = key !== screen;
   const forward = screen === 'lobby' || (screen.startsWith('question:') && state.index > Number(screen.split(':')[1]));
@@ -465,17 +486,29 @@ function render() {
 
 function lobby(fresh) {
   if (fresh) {
-    $('#app').innerHTML = `<div class="lobby"><div><img class="logo" src="/logo.svg" alt=""><h1>Arnholms Julequiz</h1>
+    $('#app').innerHTML = `<div class="lobby"><div><img class="logo" src="/logo.svg" alt=""><h1></h1>
+      <div class="choose" role="group" aria-label="Velg quiz">${state.quizzes.map(q => `<button data-quiz="${q.id}">${q.name}</button>`).join('')}</div>
       <p class="lead">Svarene er tall, og hvert tall kan bare brukes én gang.</p>
       <div class="chips"></div></div>
       <div class="qr"><strong>Skann for å bli med</strong><img src="/qr.svg?${Date.now()}" alt="QR-kode"><span><span id="net">Bruk samme wifi som PC-en</span><br><b id="url"></b></span></div></div>`;
     fetch('/api/url').then(r => r.json()).then(d => { const el = $('#url'); if (el) el.textContent = d.url.replace('https://', ''); if (d.hosted && $('#net')) $('#net').textContent = 'Wifi eller mobilnett, begge går fint'; });
+    // Gives focus back, so that space still starts the quiz.
+    $('.choose').onclick = e => { const b = e.target.closest('button'); if (b) { b.blur(); act('quiz', { id: b.dataset.quiz }); } };
     $('.chips').onclick = e => {
       const p = state.players.find(p => p.id === e.target.closest('.chip')?.dataset.id);
       if (p) ask(`Vil du fjerne ${p.name} fra spillet?`, 'Fjern', () => act('kick', { id: p.id }));
     };
   }
+  $('.lobby h1').textContent = document.title;
+  document.querySelectorAll('.choose button').forEach(b => b.setAttribute('aria-pressed', b.dataset.quiz === state.quiz.id));
   $('.chips').innerHTML = chips();
+  fitChips($('.chips'), 1.6);
+}
+
+// Many players: smaller names, so that they never take more than two rows.
+function fitChips(box, size) {
+  const rows = () => new Set([...box.children].map(c => c.offsetTop)).size;
+  for (; size >= 1 && (box.style.setProperty('--chip', size), rows() > 2); size -= .1);
 }
 
 const padlock = '<svg class="lock" viewBox="0 0 20 25" aria-hidden="true"><path d="M4 12V7a6 6 0 0 1 12 0v5"/><rect y="11" width="20" height="14" rx="3"/></svg>';
@@ -505,9 +538,7 @@ function question(fresh, forward) {
   if (box.dataset.ids !== ids) {
     box.dataset.ids = ids;
     box.innerHTML = state.players.map((p, i) => `<div class="chip" style="--i:${i}"><span>${face(p.avatar)}</span>${esc(p.name)}${padlock}</div>`).join('');
-    // Many players: smaller names, so that they never take more than two rows.
-    const rows = () => new Set([...box.children].map(c => c.offsetTop)).size;
-    for (let size = 1.9; size >= 1.1 && (box.style.setProperty('--chip', size), rows() > 2); size -= .1);
+    fitChips(box, 1.9);
   }
   const n = state.players.filter(p => p.answered).length, all = state.players.length;
   const news = fresh ? [] : state.players.filter(p => p.answered && !locked.has(p.id));
@@ -589,6 +620,24 @@ function final(fresh) {
   const flakes = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.5, s: .02 + Math.random() * .04, w: Math.random() * 6 }));
   const size = () => { c.width = innerWidth; c.height = innerHeight; };
   size(); addEventListener('resize', size);
+  // Fireworks for the New Year quiz, in the lobby and on the podium.
+  let bursts = [], nextBurst = 0;
+  function fireworks(t) {
+    if (isNewYear() && ['lobby', 'final'].includes(state.phase) && t > nextBurst) {
+      nextBurst = t + 700 + Math.random() * 1100;
+      bursts.push({ t, x: (.05 + Math.random() * .9) * c.width, y: (.15 + Math.random() * .4) * c.height, size: (.08 + Math.random() * .08) * c.width, color: ['#f3c14b', '#e0394a', '#5cc8c6', '#fffaf0', '#a06bd6'][Math.floor(Math.random() * 5)] });
+    }
+    bursts = bursts.filter(b => t - b.t < 1800);
+    for (const b of bursts) {
+      const age = (t - b.t) / 1800, far = b.size * (1 - (1 - age) ** 3);
+      g.globalAlpha = (1 - age) * .8; g.fillStyle = b.color;
+      for (let i = 0; i < 36; i++) {
+        const angle = i / 18 * Math.PI, r = far * (i % 2 ? 1 : .6);
+        g.beginPath(); g.arc(b.x + Math.cos(angle) * r, b.y + Math.sin(angle) * r + age * age * b.size * .5, c.width / 480, 0, 7); g.fill();
+      }
+    }
+    g.globalAlpha = 1;
+  }
   let last = 0;
   (function draw(t) {
     const dt = Math.min((t - last) / 1000, .1); last = t;
@@ -597,6 +646,7 @@ function final(fresh) {
       f.y += f.s * dt; if (f.y > 1.02) { f.y = -.02; f.x = Math.random(); }
       g.beginPath(); g.arc((f.x + Math.sin(t / 2500 + f.w) * .008) * c.width, f.y * c.height, f.r, 0, 7); g.fill();
     }
+    fireworks(t);
     requestAnimationFrame(draw);
   })(0);
 })();
